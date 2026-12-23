@@ -1,6 +1,6 @@
 # Monarch Sync
 
-A Chrome extension for manually syncing Mohela student loan data and Prudential annuity data into Monarch Money. It can also export the scraped data as CSV files.
+A Chrome extension for manually syncing Mohela student loan data and Prudential annuity data into Monarch Money. It can also flip Fidelity 401(k) payroll contributions that arrive in Monarch with the wrong sign, and export the scraped data as CSV files.
 
 ## What It Syncs
 
@@ -29,6 +29,7 @@ The Monarch-side duplicate check expands to the oldest scraped Mohela or Prudent
 
 - `manifest.json` - Chrome extension manifest v3.
 - `popup.html` / `popup.js` - popup UI, Monarch connection, account mapping, CSV export, and sync logic.
+- `fidelity.js` - Fidelity tab: finds and flips negative 401(k) contributions already in Monarch.
 - `content.js` - Mohela scraper.
 - `pru_content.js` - Prudential scraper.
 - `monarch_rules.json` - request header rewrite rules for Monarch CSRF checks.
@@ -82,6 +83,18 @@ Allocation snapshots are scraped automatically. Open Prudential's investment all
 
 The Prudential tab shows the latest scraped allocation snapshot for review, but backfill uses scraped snapshots only.
 
+## Fidelity 401(k) Sign Fix
+
+Monarch syncs this account by itself, but payroll contributions can arrive as negative amounts. The Fidelity tab corrects those rows in Monarch. It never contacts Fidelity.
+
+1. Click Find rows. Only transactions whose original statement ends with ` - contribution` and whose amount is negative are listed. Dividends, exchanges, and gains are never touched.
+2. Check the preview, then click Confirm fix. Each row is re-read, changed, and re-read again to verify.
+3. If Monarch refuses to change a synced amount, a CSV of only those rows is downloaded. Import it in Monarch with "Use transaction IDs to match transactions", then click Verify import. Do not choose "Prioritize CSV": it deletes every transaction in the file's date range.
+
+Undo last fix puts the old amounts back the same way. The account, matching text, and date range are in Settings. By default the search covers everything since the last run, and always at least the last 30 days.
+
+Opening the popup runs the same read-only search and shows a count on the tab when new negative contributions are waiting. Nothing changes without a click. The log of changed Ids with old and new amounts is kept in `chrome.storage.local` under `fidelitySignFix`.
+
 ## CSV Exports
 
 The popup can export:
@@ -114,6 +127,7 @@ Useful checks:
 
 ```sh
 osascript -l JavaScript popup.js
+osascript -l JavaScript fidelity.js
 osascript -l JavaScript background.js
 osascript -l JavaScript content.js
 osascript -l JavaScript pru_content.js

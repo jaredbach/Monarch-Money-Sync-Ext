@@ -2119,12 +2119,17 @@ async function syncToMonarch() {
 
 document.getElementById('tab-mohela').addEventListener('click', () => switchTab('mohela'));
 document.getElementById('tab-pru').addEventListener('click',    () => switchTab('pru'));
+document.getElementById('tab-fid').addEventListener('click',    () => switchTab('fid'));
 
 function switchTab(name) {
   document.getElementById('panel-mohela').style.display = name === 'mohela' ? '' : 'none';
   document.getElementById('panel-pru').style.display    = name === 'pru'    ? '' : 'none';
+  document.getElementById('panel-fid').style.display    = name === 'fid'    ? '' : 'none';
+  // Sync All only pushes Mohela and Prudential, so it would mislead on the Fidelity tab.
+  document.getElementById('sync-monarch').style.display = name === 'fid' ? 'none' : '';
   document.getElementById('tab-mohela').classList.toggle('tab-active', name === 'mohela');
   document.getElementById('tab-pru').classList.toggle('tab-active',    name === 'pru');
+  document.getElementById('tab-fid').classList.toggle('tab-active',    name === 'fid');
 }
 
 // ─── Mohela Sync Now ───────────────────────────────────────────────────────────

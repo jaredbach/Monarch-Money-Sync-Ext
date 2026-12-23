@@ -189,6 +189,7 @@
     }
     .badge-mohela    { background: #fff7c2; color: #4f3422; border: 1px solid #f3d673; }
     .badge-prudential{ background: #e6f6eb; color: #193b2d; border: 1px solid #8eceaa; }
+    .badge-fidelity  { background: #f6f5f3; color: #363431; border: 1px solid #dcd9d6; }
 
     .data-display {
       font-size: 12px; color: #363431;
@@ -231,6 +232,29 @@
       color: #6f5b00; background: #fff9d7; border: 1px solid #eadc83;
       border-radius: 6px; padding: 6px 7px; font-size: 10px; line-height: 1.35;
       margin-top: 10px;
+    }
+
+    /* ── Fidelity sign fix ───────────────────────────────────────────────── */
+    .fid-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px; }
+    .fid-table th, .fid-table td {
+      border-bottom: 1px solid #efecea; padding: 4px 3px; text-align: left;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fid-table th { color: #84827f; font-size: 10px; font-weight: 700; }
+    .fid-table .fid-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .fid-table .fid-new { color: #30a46c; font-weight: 600; }
+    .fid-note {
+      font-size: 11px; color: #84827f; margin-top: 5px; min-height: 14px;
+      word-break: break-word;
+    }
+    .fid-steps { margin: 0 0 6px; padding-left: 18px; font-size: 11px; line-height: 1.5; color: #363431; }
+    #fid-tab-count {
+      background: #ff692d; color: #fefcfb; border-radius: 8px;
+      padding: 0 5px; font-size: 10px; line-height: 15px;
+    }
+    .mapping-row input {
+      flex: 1.3; min-width: 0; font-size: 11px; padding: 3px 4px; font-family: inherit;
+      border: 1px solid #dcd9d6; border-radius: 4px; background: #fefcfb; color: #363431;
     }
 
     /* ── Buttons ─────────────────────────────────────────────────────────── */
@@ -326,6 +350,39 @@
         <button id="save-mapping">Save Mapping</button>
       </div>
     </div>
+
+    <div id="fid-settings">
+      <p class="settings-section-title" style="margin-top:12px;">Fidelity Sign Fix</p>
+      <div class="mapping-row">
+        <label class="loan-label" for="fid-set-account">Account</label>
+        <select id="fid-set-account"></select>
+      </div>
+      <div class="mapping-row">
+        <label class="loan-label" for="fid-set-suffix">Statement ends with</label>
+        <input id="fid-set-suffix" type="text" spellcheck="false">
+      </div>
+      <div class="mapping-row">
+        <label class="loan-label" for="fid-set-range">Date range</label>
+        <select id="fid-set-range">
+          <option value="auto">Since last run (30+ days)</option>
+          <option value="last30">Last 30 days</option>
+          <option value="custom">Custom dates</option>
+        </select>
+      </div>
+      <div id="fid-custom-dates" style="display:none;">
+        <div class="mapping-row">
+          <label class="loan-label" for="fid-set-from">From</label>
+          <input id="fid-set-from" type="date">
+        </div>
+        <div class="mapping-row">
+          <label class="loan-label" for="fid-set-to">To</label>
+          <input id="fid-set-to" type="date">
+        </div>
+      </div>
+      <p class="setting-hint">Only negative amounts are ever flipped.</p>
+      <button id="fid-save-settings">Save Fidelity Settings</button>
+      <div id="fid-settings-status" class="fid-note"></div>
+    </div>
   </div>
 
   <!-- ── Tab bar ────────────────────────────────────────────────────────── -->
@@ -335,6 +392,9 @@
     </button>
     <button id="tab-pru" class="tab-btn">
       <span id="dot-pru" class="tab-dot" style="background:#bebbb8;"></span>Prudential
+    </button>
+    <button id="tab-fid" class="tab-btn">
+      <span id="dot-fid" class="tab-dot" style="background:#bebbb8;"></span>Fidelity<span id="fid-tab-count" style="display:none;"></span>
     </button>
   </nav>
 
@@ -397,6 +457,54 @@
     <button id="export-pru-tx" class="btn-export" disabled>&#8595; Export Transactions CSV</button>
   </div>
 
+  <!-- ── Fidelity panel ─────────────────────────────────────────────────── -->
+  <div id="panel-fid" class="source-panel" style="display:none;">
+    <div class="login-strip">
+      <span>Fixes 401(k) signs already in Monarch.</span>
+      <a href="https://app.monarch.com/transactions" target="_blank">Open Monarch &#8599;</a>
+    </div>
+    <div class="source-card">
+      <div class="source-card-header">
+        <span class="source-badge badge-fidelity">&#127793; Fidelity</span>
+        <small id="fid-asof" style="color:#84827f;font-size:10px;"></small>
+      </div>
+      <div id="fid-summary" class="data-display"></div>
+      <div id="fid-reminder" class="estimate-note" style="display:none;"></div>
+    </div>
+    <div id="fid-preview" class="source-card" style="display:none;">
+      <div class="source-card-header">
+        <b id="fid-preview-count"></b>
+        <small id="fid-preview-total" style="color:#84827f;font-size:11px;"></small>
+      </div>
+      <table class="fid-table">
+        <colgroup><col style="width:46px"><col><col style="width:58px"><col style="width:54px"><col style="width:56px"></colgroup>
+        <thead><tr><th>Date</th><th>Fund</th><th class="fid-num">Current</th><th class="fid-num">New</th><th class="fid-num">Id</th></tr></thead>
+        <tbody id="fid-preview-rows"></tbody>
+      </table>
+    </div>
+    <div id="fid-import" class="source-card" style="display:none;">
+      <div class="source-card-header"><b>Finish in Monarch</b></div>
+      <p class="setting-hint" style="margin:0 0 6px;">Monarch didn't accept the change directly, so a CSV was downloaded:<br><b id="fid-import-file"></b></p>
+      <ol class="fid-steps">
+        <li>In Monarch on the web, open <b>Accounts &rsaquo; Add account &rsaquo; Import transaction &amp; balance history &rsaquo; Import transactions</b>.</li>
+        <li>Upload the CSV above.</li>
+        <li>Choose <b>Use transaction IDs to match transactions</b>.</li>
+        <li>Finish the import, then click <b>Verify import</b> below.</li>
+      </ol>
+      <div class="estimate-note" style="margin:6px 0 0;"><b>Do not choose &ldquo;Prioritize CSV&rdquo;.</b> It deletes every transaction in the file's date range.</div>
+      <div class="settings-btn-row">
+        <button id="fid-download">&#8595; Download again</button>
+        <button id="fid-cancel">Cancel</button>
+      </div>
+    </div>
+    <button id="fid-find" class="btn-sync">&#8635; Find rows</button>
+    <div id="fid-status" class="fid-note"></div>
+    <button id="fid-confirm" class="btn-primary" disabled></button>
+    <button id="fid-verify" class="btn-primary" style="display:none;"></button>
+    <button id="fid-undo" class="btn-export" disabled></button>
+    <div id="fid-result" class="fid-note"></div>
+  </div>
+
   <!-- ── Bottom bar ─────────────────────────────────────────────────────── -->
   <div class="bottom-bar">
     <button id="sync-monarch" class="btn-primary" disabled title="Connect to Monarch in Settings first">
@@ -411,5 +519,6 @@
   </div>
 
   <script src="popup.js"></script>
+  <script src="fidelity.js"></script>
 </body>
 </html>
